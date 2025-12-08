@@ -15,6 +15,9 @@ float sigmoid_derivative(float x) {
     return x * (1 - x);
 }
 
+//Generates a random binary classification dataset
+//Initializes a small neural network (4 → 4 → 1)
+
 // ------------------------------
 // MAIN PROGRAM
 // ------------------------------
@@ -121,6 +124,7 @@ int main() {
                     dW1[k][j] = X[n][k] * dZ1[j];
 
             // ------------------ Update ------------------
+            //Updates weights with gradient descent
             for (int j = 0; j < hidden_dim; j++)
                 W2[j] += lr * dW2[j];
 
