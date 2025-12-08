@@ -88,6 +88,11 @@ int main() {
 
         // Parallelize outer loop (samples)
         #pragma omp parallel for reduction(+:total_loss) private(Z1, A1)
+        //OpenMP divides the 10,000 samples across available threads
+        //Reduction is used because total_loss is updated by every thread, 
+        //and reduction prevents race conditions by giving each thread a private copy and adding them at the end.
+        //Z1 and A1 are marked private because they store intermediate activations for each sample; if shared, different threads would overwrite
+        //them and corrupt the forward/backward propagation.
         for (int n = 0; n < num_samples; n++) {
 
             float local_Z1[hidden_dim];
@@ -145,7 +150,9 @@ int main() {
                     b1[j] += lr * dZ1[j];
             }
         }
-
+        //Because W1, W2, b1, b2 are shared memory variables.
+        //If many threads modify them simultaneously → race conditions → corrupted training.
+        //when thread counts go higher then bottleneck will happen and more threads -> worst performance(more waiting)
         printf("Epoch %d  |  Loss = %f\n", epoch, total_loss / num_samples);
     }
 
