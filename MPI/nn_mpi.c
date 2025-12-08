@@ -75,7 +75,9 @@ int main(int argc, char* argv[]) {
         // Scatter the data to all ranks
         MPI_Scatter(X, local_N * 4, MPI_FLOAT, X_local, local_N * 4, MPI_FLOAT, 0, MPI_COMM_WORLD);
         MPI_Scatter(y, local_N, MPI_FLOAT, y_local, local_N, MPI_FLOAT, 0, MPI_COMM_WORLD);
-
+//MPI distributes slices of the full dataset:
+//Rank 0 sends
+//All ranks receive their portion (X_local, y_local)
         free(X);
         free(y);
     } else {
@@ -114,7 +116,9 @@ int main(int argc, char* argv[]) {
                 Z1[j] = b1[j];
                 for (int k = 0; k < input_dim; k++)
                     Z1[j] += X_local[n][k] * W1[k][j];
-                A1[j] = sigmoid(Z1[j]);
+                A1[j] = sigmoid(Z1[j]); //Each process:
+//Computes forward propagation only for its own samples
+//No communication needed here
             }
 
             float Z2 = b2;
@@ -147,6 +151,11 @@ int main(int argc, char* argv[]) {
         MPI_Allreduce(dW2_local, dW2_global, 4, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
         MPI_Allreduce(db1_local, db1_global, 4, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
         MPI_Allreduce(&db2_local, &db2_global, 1, MPI_FLOAT, MPI_SUM, MPI_COMM_WORLD);
+        //All processes share and sum their gradients
+//Every process gets the globally averaged gradient
+//Ensures all processes update weights identically
+
+        //ALLREDUCE - Combines local gradients, Distributes the results to everyone, No need for rank 0 to redistribute
 
         // Update weights (all ranks perform update)
         for (int i = 0; i < input_dim; i++)
@@ -163,7 +172,7 @@ int main(int argc, char* argv[]) {
 
         // Reduce loss and print from rank 0
         float global_loss = 0;
-        MPI_Reduce(&local_loss, &global_loss, 1, MPI_FLOAT, MPI_SUM, 0, MPI_COMM_WORLD);
+        MPI_Reduce(&local_loss, &global_loss, 1, MPI_FLOAT, MPI_SUM, 0, MPI_COMM_WORLD);//Combines loss from all processes
 
         if (rank == 0)
             printf("Epoch %d | Loss = %f\n", epoch, global_loss / num_samples);
